@@ -1,3 +1,5 @@
+![Cassetta: a red car on a sunny Italian coast road, its cassette tape spelling the name in the sky](docs/header.svg)
+
 # Cassetta
 
 A jukebox played with printed cards: put a card on the reader, hear its song. A web app gives
