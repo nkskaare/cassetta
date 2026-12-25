@@ -4,15 +4,17 @@
   import Edit from './screens/Edit.svelte'
   import Playing from './screens/Playing.svelte'
   import Scan from './screens/Scan.svelte'
+  import Settings from './screens/Settings.svelte'
   import Shelf from './screens/Shelf.svelte'
   import Speakers from './screens/Speakers.svelte'
 
-  type Screen = { name: 'shelf' | 'scan' | 'speakers' | 'playing' } | { name: 'edit'; card: Card; isNew: boolean }
+  type Screen = { name: 'shelf' | 'scan' | 'speakers' | 'settings' | 'playing' } | { name: 'edit'; card: Card; isNew: boolean }
 
   let cassetta = $state<State>({ cards: [], status: 'idle', now: null, simulated: false })
   let screen = $state<Screen>({ name: 'shelf' })
   let problem = $state('')
   let loaded = $state(false)
+  let restarting = $state(false)
   const nowCard = $derived(cassetta.cards.find((c) => c.tag === cassetta.now))
 
   const fail = (e: unknown) => (problem = (e as Error).message)
@@ -22,7 +24,7 @@
       loaded = true
     } catch (e) { fail(e) }
   }
-  const go = (name: 'shelf' | 'scan' | 'speakers' | 'playing') => { problem = ''; screen = { name } }
+  const go = (name: 'shelf' | 'scan' | 'speakers' | 'settings' | 'playing') => { problem = ''; screen = { name } }
 
   function edit(tag: string) {
     problem = ''
@@ -45,7 +47,10 @@
 
   onMount(() => {
     const source = new EventSource('/api/events')
-    source.onopen = refresh // also after a lost connection, to catch up
+    source.onopen = () => { // also after a lost connection, to catch up
+      refresh()
+      if (restarting) { restarting = false; go('shelf') }
+    }
     source.onmessage = (m) => on(JSON.parse(m.data))
     source.onerror = () => { if (!loaded) problem = "Can't reach Cassetta. Is it turned on?" }
     return () => source.close()
@@ -65,6 +70,8 @@
   <Scan simulated={cassetta.simulated} {go} {fail} />
 {:else if screen.name === 'speakers'}
   <Speakers {go} {fail} />
+{:else if screen.name === 'settings'}
+  <Settings bind:restarting {go} {fail} />
 {:else if screen.name === 'playing' && nowCard}
   <Playing card={nowCard} status={cassetta.status} {go} {fail} />
 {:else if screen.name === 'edit'}

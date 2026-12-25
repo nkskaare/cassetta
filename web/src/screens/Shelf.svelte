@@ -3,7 +3,7 @@
   import CardFace from '../CardFace.svelte'
   type Props = {
     cassetta: State; loaded: boolean; nowCard?: Card
-    edit: (tag: string) => void; go: (s: 'scan' | 'speakers' | 'playing') => void; fail: (e: unknown) => void
+    edit: (tag: string) => void; go: (s: 'scan' | 'speakers' | 'settings' | 'playing') => void; fail: (e: unknown) => void
   }
   let { cassetta, loaded, nowCard, edit, go, fail }: Props = $props()
 </script>
@@ -11,7 +11,14 @@
 <main class="screen">
   <div class="bar">
     <h1>Our cards</h1>
-    <button class="pill" onclick={() => go('speakers')}>Speakers</button>
+    <div class="links">
+      <button class="pill" onclick={() => go('speakers')}>Speakers</button>
+      <button class="pill gear" aria-label="Settings" onclick={() => go('settings')}>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7H20M4 17H20" /><circle cx="9" cy="7" r="3" fill="var(--soft)" /><circle cx="15" cy="17" r="3" fill="var(--soft)" />
+        </svg>
+      </button>
+    </div>
   </div>
 
   {#if cassetta.cards.length}
@@ -48,6 +55,8 @@
 </main>
 
 <style>
+  .links { display: flex; gap: 8px; }
+  .gear { width: 44px; padding: 0; }
   .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 20px 14px; }
   .slot { background: none; padding: 0; display: flex; flex-direction: column; gap: 10px; font-weight: 800; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
   .slot > span:last-child { width: 100%; }

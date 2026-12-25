@@ -7,13 +7,13 @@ from __future__ import annotations
 import json
 import os
 import sys
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 import httpx
 
 from .adapters import simulated
-from .ports import AudioOutputs, MusicCatalog, Player, TagReader
+from .ports import AudioOutputs, CassettaError, MusicCatalog, Player, TagReader
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,21 @@ def load_config(path: Path) -> Config:
         if type(value) is not known[key]:
             raise SystemExit(f'{path}: "{key}" should be {"a number" if known[key] is int else "text in quotes"}')
     return Config(**values)
+
+
+def save_config(path: Path, changes: dict) -> Config:
+    """Change some settings in the file and keep the others. Refuses settings that can't start here."""
+    try:
+        new = replace(load_config(path), **changes)
+        make_reader(new)
+        make_audio(new)
+        values = json.loads(path.read_text()) if path.exists() else {}
+        draft = path.with_name(path.name + ".new")
+        draft.write_text(json.dumps(values | changes, indent=2, ensure_ascii=False) + "\n")
+        draft.replace(path)  # in one step, so losing power can't leave half a file
+    except (SystemExit, Exception) as e:
+        raise CassettaError(f"Couldn't save the settings: {e}") from e
+    return new
 
 
 def load_secrets(path: Path) -> None:

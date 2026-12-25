@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 import os
 import sqlite3
 import time
@@ -11,6 +12,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from cassetta.adapters import soloist
 from cassetta.adapters.linux_audio import LinuxAudio
 from cassetta.adapters.mac_audio import MacAudio
 from cassetta.adapters.pn532 import Placements, PN532Reader
@@ -63,6 +65,78 @@ def test_bad_cards_are_refused(client):
     assert client.put("/api/cards/1", json={**CARD, "primary": "red;"}).status_code == 422
     assert client.put("/api/cards/1", json={**CARD, "icon": "<!DOCTYPE x><svg/>"}).status_code == 400
     assert client.get("/api/cards/nope/print.3mf").status_code == 404
+
+
+class FakeSoloist:
+    """Plays one song or album, then Spotify's own picks, on a sped-up clock."""
+    def __init__(self, monkeypatch, songs, seconds=1.0):
+        self.songs, self.seconds, self.calls = songs, seconds, []
+        self.context, self.start, self.paused_at = "spotify:track:old", time.monotonic() - 50, None
+        monkeypatch.setattr(soloist, "run", self.run)
+        monkeypatch.setattr(soloist, "CHECK_SECONDS", 0.1)
+        monkeypatch.setattr(soloist, "MARGIN", 0.05)
+
+    def at(self):
+        return (self.paused_at or time.monotonic()) - self.start
+
+    async def run(self, tool, ctl, command, *args):
+        self.calls.append(command)
+        if command == "pause":
+            self.paused_at = time.monotonic()
+        elif command == "play" and args[0] != "--ws":
+            self.context, self.start, self.paused_at = args[0], time.monotonic(), None
+        playlist = self.songs + ["auto1", "auto2", "auto3"]
+        n = min(int(self.at() / self.seconds), len(playlist) - 1)
+        if command == "now":
+            return 0, json.dumps({"status": "paused" if self.paused_at else "playing", "context": {"uri": self.context},
+                "item": {"uri": playlist[n], "decorations": {"playback": {"duration_ms": self.seconds * 1000}}},
+                "position": {"position_ms": (self.at() - n * self.seconds) * 1000}})
+        if command == "queue":
+            return 0, json.dumps({"upcoming": [{"source": "context" if s in self.songs else "autoplay"} for s in playlist[n + 1:n + 2]]})
+        return 0, ""
+
+
+@pytest.mark.parametrize("songs", [["a"], ["a", "b"]])
+def test_music_stops_where_the_card_ends(monkeypatch, songs):
+    fake = FakeSoloist(monkeypatch, songs)
+
+    async def go():
+        player = soloist.SoloistPlayer("x")
+        await player.play("spotify:x")
+        assert await player.status() == "playing"
+        await asyncio.sleep(len(songs) + 0.3)
+        assert len(songs) - 0.2 < fake.at() < len(songs)  # at the end, before Spotify's own pick
+        assert await player.status() == "idle"
+        await player.resume()  # starts it over
+        assert fake.at() < 0.1 and await player.status() == "playing"
+        await player._stop_watching()
+    asyncio.run(go())
+
+
+def test_music_picked_in_the_spotify_app_is_left_alone(monkeypatch):
+    fake = FakeSoloist(monkeypatch, ["a"], seconds=0.6)
+
+    async def go():
+        await soloist.SoloistPlayer("x").play("spotify:x")
+        await asyncio.sleep(0.25)
+        fake.context = "spotify:playlist:theirs"
+        await asyncio.sleep(0.6)
+    asyncio.run(go())
+    assert "pause" not in fake.calls
+
+
+def test_stopping_cassetta_stops_the_music():
+    async def go():
+        player = SimulatedPlayer()
+        cassetta = Cassetta(Store(":memory:"), SimulatedReader(), player, SimulatedAudio())
+        task = asyncio.create_task(cassetta.run())
+        await cassetta.play(Card(tag="1", **{**CARD, "subtitle": "", "artwork": ""}))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert await player.status() == "paused"
+    asyncio.run(go())
 
 
 def test_choosing_a_speaker(client):
@@ -269,6 +343,22 @@ def test_settings_file(tmp_path):
 @pytest.mark.parametrize("name", ["settings.json", "settings.pi.json"])
 def test_the_settings_files_we_ship_are_valid(name):
     assert load_config(Path(__file__).parent.parent / name).music == "spotify"
+
+
+def test_changing_settings_in_the_app(tmp_path):
+    path, restarts = tmp_path / "settings.json", []
+    path.write_text('{"music": "spotify", "port": 9000}')
+    app = create_app(Config(web=str(tmp_path / "none")), Store(":memory:"), path, lambda: restarts.append(1))
+    new = {"reader": "pn532", "music": "simulated", "speakers": "simulated"}
+    with TestClient(app) as client:
+        assert client.get("/api/settings").json() == {**new, "reader": "simulated"}
+        assert client.put("/api/settings", json={**new, "reader": "x"}).status_code == 422
+        assert not restarts
+        assert client.put("/api/settings", json=new).status_code == 200
+        assert json.loads(path.read_text()) == {**new, "port": 9000}  # what the app doesn't show is kept
+        path.write_text("{")
+        assert client.put("/api/settings", json=new).status_code == 400
+    assert path.read_text() == "{" and len(restarts) == 1
 
 
 def test_secrets_file(tmp_path, monkeypatch):

@@ -71,7 +71,9 @@ As it comes, only the reader is simulated. To use another file, such as the one 
 `uv run cassetta --settings settings.pi.json`. The other settings are in `Config` in
 `src/cassetta/config.py`.
 
-Secrets go in `.env`, which git ignores.
+The Settings screen in the web app changes these three in the same file, and restarts Cassetta.
+
+Secrets go in `.env`, which git ignores. Restart after changing it.
 
 ### Set up Spotify
 
@@ -85,6 +87,9 @@ Secrets go in `.env`, which git ignores.
 4. Start the player and leave it running: `soloist --device-name Cassetta --ws 127.0.0.1:9090`
 5. The first time, open Spotify on a phone or computer on the same network and pick "Cassetta" as
    the speaker. That is the login.
+
+Spotify normally continues with similar songs. Cassetta pauses at the end of the card's song, album
+or playlist instead. It has to be running for that, so it also pauses the music when it is stopped.
 
 ## Swappable parts
 

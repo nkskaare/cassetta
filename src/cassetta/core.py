@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from contextlib import suppress
 
 from .ports import AudioOutputs, CassettaError, Player, PlayStatus, TagReader
 from .store import Card, Store
@@ -37,6 +38,13 @@ class Cassetta:
         for queue in self._listeners:
             if not queue.full():
                 queue.put_nowait({"type": type, **data})
+
+    def hang_up(self) -> None:
+        """End every event stream, so a restart doesn't have to wait for them."""
+        for queue in self._listeners:
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(None)
 
     def _set_status(self, status: PlayStatus) -> None:
         self.status = status
@@ -116,4 +124,10 @@ class Cassetta:
                 log.warning("Last speaker not available: %s", e)
 
     async def run(self) -> None:
-        await asyncio.gather(self.watch_tags(), self.watch_player(), self.reconnect_speaker())
+        try:
+            await asyncio.gather(self.watch_tags(), self.watch_player(), self.reconnect_speaker())
+        finally:
+            # Nobody would be left to stop the music at the end of the song.
+            if self.status == "playing":
+                with suppress(CassettaError):
+                    await self.player.pause()

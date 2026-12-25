@@ -18,4 +18,9 @@ async def run(*command: str, timeout: float = 10) -> tuple[int, str]:
         process.kill()
         await process.wait()
         return 124, "timed out"
+    except asyncio.CancelledError:
+        if process.returncode is None:
+            process.kill()  # or it could still act after we moved on
+            await process.wait()
+        raise
     return process.returncode or 0, out.decode(errors="replace")

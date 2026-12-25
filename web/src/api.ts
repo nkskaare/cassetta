@@ -3,6 +3,7 @@ export type Card = Song & { tag: string; name: string; icon: string; primary: st
 export type Speaker = { id: string; name: string; kind: 'bluetooth' | 'usb' | 'hdmi' | 'builtin' | 'other'; active: boolean; known: boolean }
 export type Status = 'idle' | 'playing' | 'paused'
 export type State = { cards: Card[]; status: Status; now: string | null; simulated: boolean }
+export type Settings = { reader: 'simulated' | 'pn532'; music: 'simulated' | 'spotify'; speakers: 'simulated' | 'system' }
 export type Event =
   | { type: 'playback'; status: Status; tag: string | null }
   | { type: 'scanned'; tag: string; known: boolean }
@@ -47,6 +48,8 @@ export const api = {
   speakers: (): Promise<Speaker[]> => get('/speakers'),
   scanSpeakers: (): Promise<Speaker[]> => post('/speakers/scan'),
   useSpeaker: (id: string): Promise<Speaker[]> => post('/speakers/use', { id }),
+  settings: (): Promise<Settings> => get('/settings'),
+  saveSettings: (settings: Settings) => call('PUT', '/settings', settings),
   iconUrl: (id: string) => `/api/icons/${id}.svg`,
   printUrl: (tag: string) => `/api${card(tag)}/print.3mf`,
 }

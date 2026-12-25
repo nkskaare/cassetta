@@ -26,7 +26,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .field { width: 100%; height: 52px; padding: 0 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
 .group { display: flex; flex-direction: column; gap: 8px; }
 .muted { color: var(--muted); }
-.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.list { list-style: none; margin-block: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .row { width: 100%; min-height: 60px; padding: 8px 12px; border-radius: 16px; border: 3px solid transparent; background: var(--soft);
   display: flex; align-items: center; gap: 12px; text-align: left; }
 .row.on { border-color: var(--blue); }

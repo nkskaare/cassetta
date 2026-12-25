@@ -6,9 +6,11 @@ import json
 import logging
 import re
 import secrets
+from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
 from pathlib import Path
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -50,11 +52,19 @@ class SpeakerChoice(BaseModel):
     id: str
 
 
+class Settings(BaseModel):
+    """The ones the web app can change. Address and port stay in the file: a wrong one locks you out."""
+    reader: Literal["simulated", "pn532"]
+    music: Literal["simulated", "spotify"]
+    speakers: Literal["simulated", "system"]
+
+
 class Tap(BaseModel):
     tag: str | None = Field(None, max_length=40)
 
 
-def create_app(config: cfg.Config | None = None, store: Store | None = None) -> FastAPI:
+def create_app(config: cfg.Config | None = None, store: Store | None = None,
+               settings: Path = Path("settings.json"), restart: Callable[[], None] = lambda: None) -> FastAPI:
     config = config or cfg.Config()
     store = store or Store(Path(config.data) / "cassetta.db")
     http = httpx.AsyncClient(timeout=10)
@@ -103,6 +113,8 @@ def create_app(config: cfg.Config | None = None, store: Store | None = None) -> 
                 while True:
                     try:
                         event = await asyncio.wait_for(queue.get(), 15)
+                        if event is None:
+                            return
                         yield f"data: {json.dumps(event)}\n\n"
                     except TimeoutError:
                         yield ": still here\n\n"
@@ -189,6 +201,19 @@ def create_app(config: cfg.Config | None = None, store: Store | None = None) -> 
     async def use_speaker(body: SpeakerChoice):
         await cassetta.use_speaker(body.id)
         return await cassetta.audio.speakers()
+
+    # Settings
+
+    @app.get("/api/settings")
+    def get_settings() -> Settings:
+        return Settings(reader=config.reader, music=config.music, speakers=config.speakers)
+
+    @app.put("/api/settings")
+    async def save_settings(body: Settings):
+        """Saves to the settings file, then restarts to use it."""
+        cfg.save_config(settings, body.model_dump())
+        cassetta.hang_up()
+        restart()
 
     if isinstance(reader, SimulatedReader):
         @app.post("/api/simulate/tap")
