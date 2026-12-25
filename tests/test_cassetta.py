@@ -117,10 +117,15 @@ def test_music_picked_in_the_spotify_app_is_left_alone(monkeypatch):
     fake = FakeSoloist(monkeypatch, ["a"], seconds=0.6)
 
     async def go():
-        await soloist.SoloistPlayer("x").play("spotify:x")
+        player = soloist.SoloistPlayer("x")
+        await player.play("spotify:x")
         await asyncio.sleep(0.25)
         fake.context = "spotify:playlist:theirs"
         await asyncio.sleep(0.6)
+        assert await player.status() == "idle"
+        await player.resume()  # brings the card's own song back
+        assert fake.context == "spotify:x"
+        await player._stop_watching()
     asyncio.run(go())
     assert "pause" not in fake.calls
 
@@ -155,12 +160,47 @@ def test_scan_mode_reports_instead_of_playing():
         events = cassetta.listen()
         cassetta.scan_mode(True)
         await cassetta.on_tag("04aa")
+        assert events.get_nowait() == {"type": "reader", "tag": "04aa"}
         assert events.get_nowait() == {"type": "scanned", "tag": "04aa", "known": True}
         assert player.uri is None
+        await cassetta.on_tag(None)
         await cassetta.on_tag("04aa")  # scan mode covers one tap only
         assert player.uri == "demo:track:1"
         await cassetta.on_tag("04bb")
-        assert [events.get_nowait()["type"] for _ in range(2)] == ["playback", "unknown_tag"]
+        types = [events.get_nowait()["type"] for _ in range(events.qsize())]
+        assert [t for t in types if t != "reader"] == ["playback", "unknown_tag"]
+    asyncio.run(go())
+
+
+def test_music_plays_while_the_card_is_on_the_reader():
+    class Player(SimulatedPlayer):
+        calls = []
+
+        async def play(self, uri):
+            self.calls.append(uri)
+            await super().play(uri)
+
+        async def resume(self):
+            self.calls.append("resume")
+            await super().resume()
+
+    async def go():
+        store, player = Store(":memory:"), Player()
+        for n in "12":
+            store.save(Card(tag=n, **{**CARD, "subtitle": "", "artwork": "", "uri": n}))
+        cassetta = Cassetta(store, SimulatedReader(), player, SimulatedAudio())
+        await cassetta.on_tag("1")
+        await cassetta.on_tag(None)
+        assert cassetta.status == await player.status() == "paused"
+        await cassetta.on_tag("1")  # the same card continues
+        assert cassetta.status == "playing"
+        await cassetta.on_tag("2")  # swapped in one go
+        await cassetta.on_tag(None)
+        await cassetta.on_tag("1")  # another card starts from the top
+        assert player.calls == ["1", "resume", "2", "1"]
+        await cassetta.play(store.card("2"))  # from the web app
+        await cassetta.on_tag(None)
+        assert cassetta.status == "playing"
     asyncio.run(go())
 
 
@@ -168,8 +208,8 @@ def test_scan_mode_reports_instead_of_playing():
 
 def test_a_flickering_card_counts_once():
     p = Placements(misses_to_remove=3)
-    assert [p.see(t) for t in ["a", "a", None, "a", None, None, None, "a", "b"]] == \
-        ["a", None, None, None, None, None, None, "a", "b"]
+    seen = ["a", "a", None, "a", None, None, None, None, "a", "b"]
+    assert [p.current if p.see(t) else "-" for t in seen] == ["a", "-", "-", "-", "-", "-", None, "-", "a", "b"]
 
 
 def test_reader_recovers_from_a_loose_wire():

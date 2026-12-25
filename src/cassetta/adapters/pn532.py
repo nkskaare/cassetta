@@ -19,33 +19,30 @@ def connect():
 
 
 class Placements:
-    """Turns a stream of readings into one event per time a card is put down.
+    """Turns a stream of readings into what is on the reader now.
 
     A card at the edge of the reader's range drops out now and then, so it only
     counts as removed after a few empty readings in a row.
     """
 
     def __init__(self, misses_to_remove: int = 3):
-        self._limit, self._misses, self._current = misses_to_remove, 0, None
+        self._limit, self._misses = misses_to_remove, 0
+        self.current: str | None = None
 
-    def see(self, tag: str | None) -> str | None:
-        if tag is None:
-            self._misses += 1
-            if self._misses >= self._limit:
-                self._current = None
-            return None
-        self._misses = 0
-        if tag == self._current:
-            return None
-        self._current = tag
-        return tag
+    def see(self, tag: str | None) -> bool:
+        """Whether this reading changed what is on the reader."""
+        self._misses = 0 if tag else self._misses + 1
+        if tag == self.current or (tag is None and self._misses < self._limit):
+            return False
+        self.current = tag
+        return True
 
 
 class PN532Reader:
     def __init__(self, connect: Callable = connect, retry_seconds: float = 5):
         self._connect, self._retry = connect, retry_seconds
 
-    async def tags(self) -> AsyncIterator[str]:
+    async def tags(self) -> AsyncIterator[str | None]:
         placements, chip = Placements(), None
         while True:
             try:
@@ -58,7 +55,6 @@ class PN532Reader:
                 chip = None
                 await asyncio.sleep(self._retry)
                 continue
-            tag = placements.see(bytes(uid).hex() if uid else None)
-            if tag:
-                yield tag
+            if placements.see(bytes(uid).hex() if uid else None):
+                yield placements.current
             await asyncio.sleep(0.1)

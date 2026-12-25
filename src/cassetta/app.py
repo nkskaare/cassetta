@@ -101,6 +101,7 @@ def create_app(config: cfg.Config | None = None, store: Store | None = None,
     def state():
         return {"cards": [asdict(c) for c in store.cards()], "status": cassetta.status,
                 "now": cassetta.now.tag if cassetta.now else None,
+                "on_reader": cassetta.on_reader,
                 "simulated": isinstance(reader, SimulatedReader)}
 
     @app.get("/api/events")
@@ -218,10 +219,16 @@ def create_app(config: cfg.Config | None = None, store: Store | None = None,
     if isinstance(reader, SimulatedReader):
         @app.post("/api/simulate/tap")
         async def tap(body: Tap):
-            """Pretend to put a card on the reader; without a tag, a brand new one."""
+            """Pretend to put a card on the reader; without a tag, briefly hold a brand new one to it."""
             tag = body.tag or "04" + secrets.token_hex(6)
             reader.tap(tag)
+            if not body.tag:
+                reader.lift()
             return {"tag": tag}
+
+        @app.post("/api/simulate/lift")
+        async def lift():
+            reader.lift()
 
     if Path(config.web).is_dir():
         app.mount("/", StaticFiles(directory=config.web, html=True))

@@ -13,12 +13,15 @@ log = logging.getLogger(__name__)
 
 class SimulatedReader:
     def __init__(self):
-        self._taps: asyncio.Queue[str] = asyncio.Queue()
+        self._taps: asyncio.Queue[str | None] = asyncio.Queue()
 
     def tap(self, tag: str) -> None:
         self._taps.put_nowait(tag)
 
-    async def tags(self) -> AsyncIterator[str]:
+    def lift(self) -> None:
+        self._taps.put_nowait(None)
+
+    async def tags(self) -> AsyncIterator[str | None]:
         while True:
             yield await self._taps.get()
 

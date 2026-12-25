@@ -10,7 +10,7 @@
 
   type Screen = { name: 'shelf' | 'scan' | 'speakers' | 'settings' | 'playing' } | { name: 'edit'; card: Card; isNew: boolean }
 
-  let cassetta = $state<State>({ cards: [], status: 'idle', now: null, simulated: false })
+  let cassetta = $state<State>({ cards: [], status: 'idle', now: null, on_reader: null, simulated: false })
   let screen = $state<Screen>({ name: 'shelf' })
   let problem = $state('')
   let loaded = $state(false)
@@ -41,6 +41,7 @@
       if (event.status === 'playing' && screen.name === 'shelf') go('playing')
     } else if (event.type === 'scanned' && screen.name === 'scan') edit(event.tag)
     else if (event.type === 'unknown_tag' && (screen.name === 'shelf' || screen.name === 'playing')) edit(event.tag)
+    else if (event.type === 'reader') cassetta.on_reader = event.tag
     else if (event.type === 'problem') problem = event.message
     else if (event.type === 'cards') refresh()
   }
@@ -73,7 +74,7 @@
 {:else if screen.name === 'settings'}
   <Settings bind:restarting {go} {fail} />
 {:else if screen.name === 'playing' && nowCard}
-  <Playing card={nowCard} status={cassetta.status} {go} {fail} />
+  <Playing card={nowCard} {cassetta} {go} {fail} />
 {:else if screen.name === 'edit'}
   {#key screen.card.tag}
     <Edit start={screen.card} isNew={screen.isNew} {go} {fail} />

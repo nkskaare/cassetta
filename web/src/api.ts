@@ -2,13 +2,14 @@ export type Song = { uri: string; title: string; subtitle: string; artwork: stri
 export type Card = Song & { tag: string; name: string; icon: string; primary: string; secondary: string }
 export type Speaker = { id: string; name: string; kind: 'bluetooth' | 'usb' | 'hdmi' | 'builtin' | 'other'; active: boolean; known: boolean }
 export type Status = 'idle' | 'playing' | 'paused'
-export type State = { cards: Card[]; status: Status; now: string | null; simulated: boolean }
+export type State = { cards: Card[]; status: Status; now: string | null; on_reader: string | null; simulated: boolean }
 export type Settings = { reader: 'simulated' | 'pn532'; music: 'simulated' | 'spotify'; speakers: 'simulated' | 'system' }
 export type Event =
   | { type: 'playback'; status: Status; tag: string | null }
   | { type: 'scanned'; tag: string; known: boolean }
   | { type: 'unknown_tag'; tag: string }
   | { type: 'problem'; message: string }
+  | { type: 'reader'; tag: string | null }
   | { type: 'cards' }
   | { type: 'speakers' }
 
@@ -42,6 +43,7 @@ export const api = {
   resume: () => post('/resume'),
   scan: (on: boolean) => post('/scan', { on }),
   tap: (tag?: string) => post('/simulate/tap', { tag }),
+  lift: () => post('/simulate/lift'),
   songs: (q: string): Promise<Song[]> => get('/songs?q=' + encodeURIComponent(q)),
   icons: (q: string): Promise<string[]> => get('/icons?q=' + encodeURIComponent(q)),
   icon: async (id: string) => (await call('GET', `/icons/${id}.svg`)).text(),

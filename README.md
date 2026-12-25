@@ -2,8 +2,9 @@
 
 # Cassetta
 
-A jukebox played with printed cards: put a card on the reader, hear its song. A web app gives
-each card a song, an icon and colors, and makes the file for printing it.
+A jukebox played with printed cards: put a card on the reader, hear its song. The music
+pauses when the card is taken off, and continues when it is put back. A web app gives each card a
+song, an icon and colors, and makes the file for printing it.
 
 ## Hardware
 
@@ -132,7 +133,8 @@ Nothing here does that yet.
 
 ## Spotify's rules
 
-This is a private project for use at home. Spotify's
+This is a personal project for use at home. The web app is for parents, the cards and player are
+for their children. Spotify's
 [developer policy](https://developer.spotify.com/policy) says not to build products targeted to
 children, so read it before sharing this or using it with an account you care about.
 

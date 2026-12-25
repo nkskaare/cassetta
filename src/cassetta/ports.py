@@ -35,8 +35,8 @@ class Speaker:
 
 
 class TagReader(Protocol):
-    def tags(self) -> AsyncIterator[str]:
-        """Yield a tag's ID once each time a card is put on the reader."""
+    def tags(self) -> AsyncIterator[str | None]:
+        """Yield what is on the reader each time that changes: a tag's ID, or None when it's taken off."""
         ...
 
 
@@ -54,7 +54,10 @@ class Player(Protocol):
         ...
 
     async def pause(self) -> None: ...
-    async def resume(self) -> None: ...
+    async def resume(self) -> None:
+        """Continue the last thing played, or start it over if it ended or something else took its place."""
+        ...
+
     async def status(self) -> PlayStatus: ...
 
 

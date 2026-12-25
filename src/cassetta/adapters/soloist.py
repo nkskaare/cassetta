@@ -22,8 +22,6 @@ PROBLEMS = {
     3: "The Spotify player isn't logged in. Open Spotify on your phone and pick Cassetta as the speaker.",
     127: "The Spotify player (Soloist) isn't installed.",
 }
-
-
 CONFUSED = "The Spotify player gave an answer we don't understand."
 
 
@@ -35,7 +33,6 @@ class SoloistPlayer:
     def __init__(self, address: str):
         self._address = address
         self._uri = ""
-        self._ended = False
         self._watcher: asyncio.Task | None = None
 
     async def _ctl(self, *args: str) -> str:
@@ -51,26 +48,31 @@ class SoloistPlayer:
         # The docs don't say that play takes over from another device, so ask first.
         await self._ctl("activate")
         await self._ctl("play", uri)
-        self._uri, self._ended = uri, False
+        self._uri = uri
         self._watcher = asyncio.create_task(self._stop_at_end(uri))
 
     async def pause(self) -> None:
         await self._ctl("pause")
 
     async def resume(self) -> None:
-        if self._ended:
+        if self._over():
             await self.play(self._uri)
         else:
+            await self._ctl("activate")
             await self._ctl("play")
 
     async def status(self) -> PlayStatus:
-        if self._ended:
+        if self._over():
             return "idle"
         try:
             status = (await self._ask("now"))["status"]
         except (KeyError, TypeError) as e:
             raise CassettaError(CONFUSED) from e
         return {"playing": "playing", "buffering": "playing", "paused": "paused"}.get(status, "idle")
+
+    def _over(self) -> bool:
+        """Ours has ended, or someone picked other music in the Spotify app."""
+        return self._watcher is None or self._watcher.done()
 
     async def _ask(self, *args: str) -> dict:
         try:
@@ -98,24 +100,20 @@ class SoloistPlayer:
                     # Right after a tap this can still be the song from before.
                     seen = ours and position <= time.monotonic() - started + 1
                 elif not ours:
-                    return  # someone picked other music in the Spotify app
+                    return
                 if seen:
                     upcoming = (await self._ask("queue", "1"))["upcoming"]
                     if last and item != last:
-                        return await self._end()  # we were too late
+                        return await self.pause()  # we were too late
                     last = item if not upcoming or upcoming[0]["source"] == "autoplay" else None
                     if last and now["status"] == "playing":
                         left = now["item"]["decorations"]["playback"]["duration_ms"] / 1000 - position
                         left -= time.monotonic() - asked - took  # what the queue question took
                         if left <= CHECK_SECONDS + MARGIN + took:
                             await asyncio.sleep(max(0, left - MARGIN - took))
-                            return await self._end()
+                            return await self.pause()
             except CassettaError as e:
                 log.warning("Can't tell when the song ends: %s", e)
             except (KeyError, TypeError, IndexError):
                 pass  # nothing is loaded yet
             await asyncio.sleep(CHECK_SECONDS)
-
-    async def _end(self) -> None:
-        await self.pause()
-        self._ended = True

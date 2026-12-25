@@ -6,6 +6,7 @@
     edit: (tag: string) => void; go: (s: 'scan' | 'speakers' | 'settings' | 'playing') => void; fail: (e: unknown) => void
   }
   let { cassetta, loaded, nowCard, edit, go, fail }: Props = $props()
+  const isOn = (card: Card) => cassetta.on_reader === card.tag
 </script>
 
 <main class="screen">
@@ -43,10 +44,11 @@
 
     {#if cassetta.simulated && cassetta.cards.length}
       <section class="test">
-        <h2>Test mode: put a card on Cassetta</h2>
+        <h2>Test mode: put a card on Cassetta, or take it off</h2>
         <div class="taps">
           {#each cassetta.cards as card (card.tag)}
-            <button class="pill" onclick={() => api.tap(card.tag).catch(fail)}>{card.name}</button>
+            <button class={['pill', isOn(card) && 'on']} aria-pressed={isOn(card)}
+              onclick={() => (isOn(card) ? api.lift() : api.tap(card.tag)).catch(fail)}>{card.name}</button>
           {/each}
         </div>
       </section>
@@ -66,4 +68,5 @@
   .test { border: 3px dashed var(--ink); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
   .taps { display: flex; flex-wrap: wrap; gap: 8px; }
   .taps .pill { background: #fff; }
+  .taps .on { background: var(--ink); color: #fff; }
 </style>

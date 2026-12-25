@@ -20,6 +20,7 @@ class Cassetta:
     def __init__(self, store: Store, reader: TagReader, player: Player, audio: AudioOutputs):
         self.store, self.reader, self.player, self.audio = store, reader, player, audio
         self.now: Card | None = None
+        self.on_reader: str | None = None
         self.status: PlayStatus = "idle"
         self._scan_until = 0.0
         self._listeners: set[asyncio.Queue] = set()
@@ -56,13 +57,23 @@ class Cassetta:
         """While someone is adding a card, a tap is reported instead of played."""
         self._scan_until = time.monotonic() + SCAN_MODE_SECONDS if on else 0.0
 
-    async def on_tag(self, tag: str) -> None:
+    async def on_tag(self, tag: str | None) -> None:
+        """A card plays while it lies on the reader. Put back, it continues where it was."""
+        lifted, self.on_reader = self.on_reader, tag
+        self.emit("reader", tag=tag)
+        if tag is None:
+            # Music started from the web app doesn't need a card, so only this card's own is paused.
+            if self.now and self.now.tag == lifted and self.status == "playing":
+                await self.pause()
+            return
         card = self.store.card(tag)
         if time.monotonic() < self._scan_until:
             self.scan_mode(False)
             self.emit("scanned", tag=tag, known=card is not None)
         elif card is None:
             self.emit("unknown_tag", tag=tag)
+        elif self.status == "paused" and self.now and (self.now.tag, self.now.uri) == (tag, card.uri):
+            await self.resume()
         else:
             await self.play(card)
 
