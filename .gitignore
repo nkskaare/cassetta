@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.env
+data/
+node_modules/
+web/dist/
+.pytest_cache/
+.DS_Store
+cards/
+.claude/settings.local.json

@@ -1,0 +1,60 @@
+<script lang="ts">
+  import { api, type Card, type State } from '../api'
+  import CardFace from '../CardFace.svelte'
+  type Props = {
+    cassetta: State; loaded: boolean; nowCard?: Card
+    edit: (tag: string) => void; go: (s: 'scan' | 'speakers' | 'playing') => void; fail: (e: unknown) => void
+  }
+  let { cassetta, loaded, nowCard, edit, go, fail }: Props = $props()
+</script>
+
+<main class="screen">
+  <div class="bar">
+    <h1>Our cards</h1>
+    <button class="pill" onclick={() => go('speakers')}>Speakers</button>
+  </div>
+
+  {#if cassetta.cards.length}
+    <p>Pick a card to change its song.</p>
+    <div class="shelf">
+      {#each cassetta.cards as card (card.tag)}
+        <button class="slot" onclick={() => edit(card.tag)}>
+          <CardFace {...card} />
+          <span>{card.name}</span>
+        </button>
+      {/each}
+    </div>
+  {:else if loaded}
+    <p class="empty">No cards yet. Add one and give it a song.</p>
+  {/if}
+
+  <div class="bottom">
+    {#if nowCard && cassetta.status !== 'idle'}
+      <button class="big now" onclick={() => go('playing')}>{cassetta.status === 'paused' ? 'Paused' : 'Playing'}: {nowCard.name}</button>
+    {/if}
+    <button class="big" onclick={() => go('scan')}>Add a new card</button>
+
+    {#if cassetta.simulated && cassetta.cards.length}
+      <section class="test">
+        <h2>Test mode: put a card on Cassetta</h2>
+        <div class="taps">
+          {#each cassetta.cards as card (card.tag)}
+            <button class="pill" onclick={() => api.tap(card.tag).catch(fail)}>{card.name}</button>
+          {/each}
+        </div>
+      </section>
+    {/if}
+  </div>
+</main>
+
+<style>
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 20px 14px; }
+  .slot { background: none; padding: 0; display: flex; flex-direction: column; gap: 10px; font-weight: 800; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+  .slot > span:last-child { width: 100%; }
+  .empty { margin-block: auto; text-align: center; font-size: 20px; }
+  .bottom { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+  .now { background: #fff; color: var(--ink); }
+  .test { border: 3px dashed var(--ink); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .taps { display: flex; flex-wrap: wrap; gap: 8px; }
+  .taps .pill { background: #fff; }
+</style>

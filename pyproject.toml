@@ -1,0 +1,38 @@
+[project]
+name = "cassetta"
+version = "0.1.0"
+description = "A jukebox played with printed cards"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "httpx>=0.27",
+  "manifold3d>=3.0",
+  "shapely>=2.0",
+  "svgelements>=1.9.6",
+  "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+pi = [
+  "adafruit-circuitpython-pn532>=2.4",
+  "adafruit-blinka>=8.50",
+  "lgpio>=0.0.0.2; platform_system == 'Linux'",
+]
+
+[project.scripts]
+cassetta = "cassetta.__main__:main"
+cassetta-card = "cassetta.cardmaker:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cassetta"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

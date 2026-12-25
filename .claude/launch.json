@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cassetta",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "cassetta"
+      ],
+      "port": 8000
+    }
+  ]
+}

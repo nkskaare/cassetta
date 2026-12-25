@@ -1,0 +1,12 @@
+# ~/.config/systemd/user/soloist.service
+[Unit]
+Description=Spotify Soloist player
+After=pipewire.service
+
+[Service]
+ExecStart=/usr/local/bin/soloist --device-name Cassetta --ws 127.0.0.1:9090
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
